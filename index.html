@@ -36,6 +36,8 @@
   .topbar-sub { font-size: 12px; color: rgba(255,255,255,0.6); }
   .refresh-btn { background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: var(--radius); padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: var(--font); }
   .refresh-btn:hover { background: rgba(255,255,255,0.25); }
+  .clear-btn { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25); color: rgba(255,255,255,0.6); border-radius: var(--radius); padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: var(--font); margin-right: 8px; }
+  .clear-btn:hover { background: rgba(255,80,80,0.25); border-color: rgba(255,100,100,0.5); color: #fff; }
 
   .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
 
@@ -154,6 +156,7 @@ if (sessionStorage.getItem("150_auth") === "true") {
     <div class="topbar-title">150 by YouLabs — Survey dashboard</div>
     <div class="topbar-sub" id="lastRefresh">Loading responses...</div>
   </div>
+  <button class="clear-btn" onclick="clearTestData()">🗑 Clear test data</button>
   <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
 </div>
 
@@ -375,6 +378,10 @@ function openModal(i) {
 
 function closeModal() {
   document.getElementById("modalOverlay").classList.remove("open");
+}
+
+function clearTestData() {
+  alert("Clear test data is not yet enabled. Come back to this when you're ready to go live.");
 }
 
 if (SCRIPT_URL) {
