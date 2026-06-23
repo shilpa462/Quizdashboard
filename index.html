@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>150 by YouLabs — Survey Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+    --text: #1a1a18; --text2: #6b6b66; --text3: #a0a09a;
+    --border: rgba(0,0,0,0.10); --border2: rgba(0,0,0,0.20);
+    --teal: #075e54; --teal-lt: #e1f5ee;
+    --amber: #f0c040; --amber-lt: #fdf6dc;
+    --green: #25d366; --green-lt: #e6f9ee;
+    --radius: 8px; --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --bg2: #242422; --bg3: #2e2e2b;
+      --text: #f0f0ec; --text2: #9a9a94; --text3: #666660;
+      --border: rgba(255,255,255,0.10); --border2: rgba(255,255,255,0.20);
+      --teal-lt: #0a2e28; --amber-lt: #2e2600; --green-lt: #0a2e18;
+    }
+  }
+
+  body { font-family: var(--font); background: var(--bg3); color: var(--text); min-height: 100vh; }
+  a { color: inherit; text-decoration: none; }
+
+  .topbar { background: var(--teal); padding: 14px 2rem; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 15px; font-weight: 500; color: #fff; }
+  .topbar-sub { font-size: 12px; color: rgba(255,255,255,0.6); }
+  .refresh-btn { background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: var(--radius); padding: 7px 14px; font-size: 13px; cursor: pointer; font-family: var(--font); }
+  .refresh-btn:hover { background: rgba(255,255,255,0.25); }
+
+  .wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .config-banner { background: var(--amber-lt); border: 0.5px solid var(--amber); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 2rem; }
+  .config-banner p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .config-banner input { width: 100%; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 8px 12px; font-size: 13px; font-family: var(--font); color: var(--text); background: var(--bg); margin-top: 8px; }
+  .config-banner input:focus { outline: none; border-color: var(--text); }
+  .config-banner button { margin-top: 8px; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius); padding: 8px 18px; font-size: 13px; cursor: pointer; font-family: var(--font); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 2rem; }
+  .stat-card { background: var(--bg2); border-radius: var(--radius); padding: 1rem; }
+  .stat-label { font-size: 12px; color: var(--text3); margin-bottom: 6px; }
+  .stat-val { font-size: 26px; font-weight: 500; color: var(--text); }
+
+  .section-title { font-size: 13px; font-weight: 500; color: var(--text3); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 1rem; margin-top: 2rem; }
+
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .card-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 1rem; line-height: 1.4; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-label { font-size: 12px; color: var(--text2); width: 220px; flex-shrink: 0; line-height: 1.3; }
+  .bar-track { flex: 1; height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 8px; background: var(--teal); border-radius: 4px; transition: width 0.4s; }
+  .bar-pct { font-size: 12px; color: var(--text3); min-width: 34px; text-align: right; }
+  .bar-ct { font-size: 11px; color: var(--text3); min-width: 20px; }
+
+  .reveal-highlight { background: var(--teal-lt); border: 0.5px solid var(--teal); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .reveal-highlight .card-title { color: var(--teal); }
+
+  .respondent-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .respondent-table th { text-align: left; padding: 8px 10px; color: var(--text3); border-bottom: 0.5px solid var(--border); font-weight: 500; }
+  .respondent-table td { padding: 8px 10px; border-bottom: 0.5px solid var(--border); color: var(--text2); }
+  .respondent-table tr:last-child td { border-bottom: none; }
+  .respondent-table tr.clickable { cursor: pointer; }
+  .respondent-table tr.clickable:hover td { background: var(--bg2); }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg); border-radius: var(--radius-lg); padding: 1.75rem; max-width: 580px; width: 90%; max-height: 85vh; overflow-y: auto; position: relative; }
+  .modal-close { position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text3); }
+  .modal-close:hover { color: var(--text); }
+  .modal-name { font-size: 18px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .modal-ts { font-size: 12px; color: var(--text3); margin-bottom: 1.5rem; }
+  .modal-section { font-size: 11px; font-weight: 500; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; margin: 1.25rem 0 0.75rem; }
+  .modal-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 7px 0; border-bottom: 0.5px solid var(--border); }
+  .modal-row:last-child { border-bottom: none; }
+  .modal-q { font-size: 12px; color: var(--text2); flex: 1; }
+  .modal-a { font-size: 12px; font-weight: 500; color: var(--text); text-align: right; max-width: 55%; }
+
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--text3); }
+  .empty-state .big { font-size: 32px; margin-bottom: 0.5rem; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  .loading { text-align: center; padding: 3rem; color: var(--text3); font-size: 14px; }
+
+  .profile-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1rem; }
+  .pill { background: var(--bg2); border: 0.5px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text2); }
+  .pill.dominant { background: var(--teal-lt); border-color: var(--teal); color: var(--teal); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<style>
+  .pw-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 200; }
+  .pw-box { max-width: 340px; width: 90%; text-align: center; }
+  .pw-title { font-size: 18px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .pw-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.5rem; }
+  .pw-input { width: 100%; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 12px 16px; font-size: 15px; font-family: var(--font); color: var(--text); background: var(--bg); margin-bottom: 10px; text-align: center; letter-spacing: 0.05em; }
+  .pw-input:focus { outline: none; border-color: var(--text); }
+  .pw-btn { width: 100%; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius); padding: 12px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: var(--font); }
+  .pw-btn:hover { opacity: 0.85; }
+  .pw-error { font-size: 12px; color: #c0392b; margin-top: 8px; display: none; }
+</style>
+
+<div class="pw-screen" id="pwScreen">
+  <div class="pw-box">
+    <div class="pw-title">150 by YouLabs</div>
+    <div class="pw-sub">Survey dashboard — team access only</div>
+    <input class="pw-input" type="password" id="pwInput" placeholder="Enter password" onkeydown="if(event.key==='Enter')checkPw()" />
+    <button class="pw-btn" onclick="checkPw()">Enter</button>
+    <div class="pw-error" id="pwError">Incorrect password</div>
+  </div>
+</div>
+
+<script>
+function checkPw() {
+  const val = document.getElementById("pwInput").value;
+  if (val === "Data@2026") {
+    document.getElementById("pwScreen").style.display = "none";
+    sessionStorage.setItem("150_auth", "true");
+  } else {
+    document.getElementById("pwError").style.display = "block";
+    document.getElementById("pwInput").value = "";
+  }
+}
+if (sessionStorage.getItem("150_auth") === "true") {
+  document.getElementById("pwScreen").style.display = "none";
+}
+</script>
+
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">150 by YouLabs — Survey dashboard</div>
+    <div class="topbar-sub" id="lastRefresh">Loading responses...</div>
+  </div>
+  <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+</div>
+
+<div class="wrap">
+  <div id="configBanner" class="config-banner">
+    <p>Paste your Apps Script Web App URL to connect this dashboard to your Google Sheet.</p>
+    <input type="text" id="urlInput" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec" />
+    <button onclick="saveUrl()">Connect</button>
+  </div>
+
+  <div id="main"></div>
+</div>
+
+<script>
+const P1_QUESTIONS = [
+  { label: "Detail preference", options: ["Just the headline", "Short summary + context", "Understand the reasoning", "Full depth"] },
+  { label: "Jargon comfort", options: ["No jargon", "Brief jargon if explained", "Comfortable with terms", "Prefer technical precision"] },
+  { label: "When something feels concerning", options: ["Acknowledge simply", "Explain with context", "Tell me what action to take", "Clinical significance"] },
+  { label: "Nudge preference", options: ["Rarely", "A few well-chosen", "Regular gentle prompts", "As many as possible"] },
+  { label: "Preferred tone", options: ["Clinical & neutral", "Warm but professional", "Conversational & human", "Trusted friend + doctor"] },
+  { label: "What matters most during wait", options: ["Process on track", "Learn something new", "Kept engaged", "Early signals"] },
+  { label: "Frequency preference", options: ["Rarely", "Every few days", "Every other day", "Daily"] }
+];
+
+const P2_MESSAGES = [
+  { label: "M1 — Lab receipt", reactions: ["Reassuring", "Too vague", "Like the framing", "A bit formal"] },
+  { label: "M2 — VO₂ max reveal", reactions: ["Useful — I like knowing this in advance", "Too much detail before results are ready", "Good balance of info", "I'd rather wait and see everything at once"] },
+  { label: "M3 — Day 7 progress", reactions: ["Exactly what I want", "Progress updates useful", "Too much process", "Prefer no updates"] },
+  { label: "M4 — 3PM check-in nudge", reactions: ["Would actually do it", "Feels gimmicky", "Interesting idea", "Too much to ask"] },
+  { label: "M5 — Intermittent data reveal ✦", reactions: ["Exactly what I want early", "Rather wait for full report", "Colour coding easy to read", "Anxious before full context"], isReveal: true,
+    followupLabel: "If amber result — what next?",
+    followupOptions: ["Wait for full report", "Reply asking what it means", "Search online", "Call 150 team", "Reassured by commentary"] },
+  { label: "M6 — Report ready", reactions: ["Sets right expectation", "Want to open immediately", "Reassuring framing", "Disclaimer feels clinical"] }
+];
+
+let SCRIPT_URL = localStorage.getItem("150_script_url") || "https://script.google.com/macros/s/AKfycby8Lnajz985uj5L1Q-01VBQ8wnwmN_SlDzUVgdu0Ke3ctewjrwBOZ1yKVnOQ5kYUYTH/exec";
+let responses = [];
+
+function saveUrl() {
+  const v = document.getElementById("urlInput").value.trim();
+  if (!v) return;
+  SCRIPT_URL = v;
+  localStorage.setItem("150_script_url", v);
+  document.getElementById("configBanner").style.display = "none";
+  loadData();
+}
+
+async function loadData() {
+  if (!SCRIPT_URL) {
+    document.getElementById("main").innerHTML = `<div class="empty-state"><div class="big">↑</div><p>Connect your Apps Script URL above to see responses.</p></div>`;
+    return;
+  }
+  document.getElementById("main").innerHTML = `<div class="loading">Loading responses...</div>`;
+  document.getElementById("lastRefresh").textContent = "Loading...";
+  try {
+    const res = await fetch(SCRIPT_URL);
+    const data = await res.json();
+    responses = data.responses || [];
+    document.getElementById("lastRefresh").textContent = `${responses.length} response${responses.length!==1?"s":""} · Last refreshed ${new Date().toLocaleTimeString()}`;
+    render();
+  } catch(e) {
+    document.getElementById("main").innerHTML = `<div class="empty-state"><div class="big">!</div><p>Could not load responses. Check the URL and try again.<br><small>${e.message}</small></p></div>`;
+    document.getElementById("lastRefresh").textContent = "Error loading";
+  }
+}
+
+function pct(n, total) { return total === 0 ? 0 : Math.round(n / total * 100); }
+
+function barChart(options, counts, total) {
+  return options.map((o, i) => {
+    const c = counts[i] || 0;
+    const p = pct(c, total);
+    return `<div class="bar-row">
+      <div class="bar-label">${o}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${p}%"></div></div>
+      <div class="bar-pct">${p}%</div>
+      <div class="bar-ct">${c}</div>
+    </div>`;
+  }).join("");
+}
+
+function render() {
+  const n = responses.length;
+  if (n === 0) {
+    document.getElementById("main").innerHTML = `<div class="empty-state"><div class="big">○</div><p>No responses yet. Share the survey link with participants.</p></div>`;
+    return;
+  }
+
+  const cols = ["Timestamp","Name","P1_Q1_Detail","P1_Q2_Jargon","P1_Q3_Concern","P1_Q4_Nudges","P1_Q5_Tone","P1_Q6_WhatMatters","P1_Q7_Frequency",
+    "P2_M1_Reaction","P2_M2_Reaction","P2_M4_Reaction","P2_M5_Reaction",
+    "P2_M7_DataReveal_Reaction","P2_M7_DataReveal_Followup","P2_M8_Reaction"];
+
+  function countP1(qIdx) {
+    const col = cols[2 + qIdx];
+    const counts = Array(4).fill(0);
+    responses.forEach(r => { const v = parseInt(r[col]); if (!isNaN(v) && v >= 0 && v < 4) counts[v]++; });
+    return counts;
+  }
+
+  function countP2(mIdx) {
+    const col = cols[9 + mIdx];
+    const numOpts = P2_MESSAGES[mIdx].reactions.length;
+    const counts = Array(numOpts).fill(0);
+    responses.forEach(r => { const v = parseInt(r[col]); if (!isNaN(v) && v >= 0 && v < numOpts) counts[v]++; });
+    return counts;
+  }
+
+  function countFU() {
+    const col = "P2_M7_DataReveal_Followup";
+    const counts = Array(5).fill(0);
+    responses.forEach(r => { const v = parseInt(r[col]); if (!isNaN(v) && v >= 0 && v < 5) counts[v]++; });
+    return counts;
+  }
+
+  function dominant(counts, options) {
+    const max = Math.max(...counts);
+    return options[counts.indexOf(max)];
+  }
+
+  const toneD = dominant(countP1(4), P1_QUESTIONS[4].options);
+  const detailD = dominant(countP1(0), P1_QUESTIONS[0].options);
+  const freqD = dominant(countP1(6), P1_QUESTIONS[6].options);
+
+  let html = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Total responses</div><div class="stat-val">${n}</div></div>
+      <div class="stat-card"><div class="stat-label">Preferred tone</div><div class="stat-val" style="font-size:14px;padding-top:6px">${toneD}</div></div>
+      <div class="stat-card"><div class="stat-label">Detail appetite</div><div class="stat-val" style="font-size:14px;padding-top:6px">${detailD}</div></div>
+      <div class="stat-card"><div class="stat-label">Frequency</div><div class="stat-val" style="font-size:14px;padding-top:6px">${freqD}</div></div>
+    </div>
+
+    <div class="section-title">Part 1 — communication style</div>`;
+
+  P1_QUESTIONS.forEach((q, qi) => {
+    const counts = countP1(qi);
+    html += `<div class="card">
+      <div class="card-title">${q.label}</div>
+      ${barChart(q.options, counts, n)}
+    </div>`;
+  });
+
+  html += `<div class="section-title">Part 2 — message reactions</div>`;
+
+  P2_MESSAGES.forEach((m, mi) => {
+    const counts = countP2(mi);
+    const cardClass = m.isReveal ? "reveal-highlight" : "card";
+    html += `<div class="${cardClass}">
+      <div class="card-title">${m.label}</div>
+      ${barChart(m.reactions, counts, n)}`;
+    if (m.isReveal) {
+      const fuCounts = countFU();
+      html += `<div style="margin-top:1.25rem;padding-top:1.25rem;border-top:0.5px solid var(--border)">
+        <div class="card-title" style="margin-bottom:1rem">${m.followupLabel}</div>
+        ${barChart(m.followupOptions, fuCounts, n)}
+      </div>`;
+    }
+    html += `</div>`;
+  });
+
+  html += `<div class="section-title">Respondents <span style="font-size:11px;color:var(--text3);text-transform:none;letter-spacing:0">— click any row to see full responses</span></div>
+    <div class="card">
+      <table class="respondent-table">
+        <thead><tr><th>#</th><th>Name</th><th>Submitted</th><th>Tone preference</th><th>Detail preference</th></tr></thead>
+        <tbody>`;
+
+  responses.forEach((r, i) => {
+    const ts = r["Timestamp"] ? new Date(r["Timestamp"]).toLocaleDateString("en-IN", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "—";
+    const tone = P1_QUESTIONS[4].options[parseInt(r["P1_Q5_Tone"])] || "—";
+    const detail = P1_QUESTIONS[0].options[parseInt(r["P1_Q1_Detail"])] || "—";
+    html += `<tr class="clickable" onclick="openModal(${i})">
+      <td style="color:var(--text3)">${i+1}</td>
+      <td style="font-weight:500;color:var(--text)">${r["Name"] || "Anonymous"}</td>
+      <td>${ts}</td>
+      <td>${tone}</td>
+      <td>${detail}</td>
+    </tr>`;
+  });
+
+  html += `</tbody></table></div>`;
+
+  document.getElementById("main").innerHTML = html;
+}
+
+function openModal(i) {
+  const r = responses[i];
+  const ts = r["Timestamp"] ? new Date(r["Timestamp"]).toLocaleString("en-IN", {day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+
+  const p1Cols = ["P1_Q1_Detail","P1_Q2_Jargon","P1_Q3_Concern","P1_Q4_Nudges","P1_Q5_Tone","P1_Q6_WhatMatters","P1_Q7_Frequency"];
+  const p2Cols = ["P2_M1_Reaction","P2_M2_Reaction","P2_M4_Reaction","P2_M5_Reaction","P2_M7_DataReveal_Reaction","P2_M8_Reaction"];
+
+  let p1Rows = P1_QUESTIONS.map((q, qi) => {
+    const val = parseInt(r[p1Cols[qi]]);
+    const ans = !isNaN(val) ? q.options[val] : "—";
+    return `<div class="modal-row"><div class="modal-q">${q.label}</div><div class="modal-a">${ans}</div></div>`;
+  }).join("");
+
+  let p2Rows = P2_MESSAGES.map((m, mi) => {
+    const val = parseInt(r[p2Cols[mi]]);
+    const ans = !isNaN(val) ? m.reactions[val] : "—";
+    let rows = `<div class="modal-row"><div class="modal-q">${m.label}</div><div class="modal-a">${ans}</div></div>`;
+    if (m.isReveal) {
+      const fuVal = parseInt(r["P2_M7_DataReveal_Followup"]);
+      const fuAns = !isNaN(fuVal) ? m.followupOptions[fuVal] : "—";
+      rows += `<div class="modal-row"><div class="modal-q" style="padding-left:12px;color:var(--text3)">↳ If amber — what next?</div><div class="modal-a">${fuAns}</div></div>`;
+    }
+    return rows;
+  }).join("");
+
+  document.getElementById("modalContent").innerHTML = `
+    <div class="modal-name">${r["Name"] || "Anonymous"}</div>
+    <div class="modal-ts">Submitted ${ts}</div>
+    <div class="modal-section">Part 1 — Communication style</div>
+    ${p1Rows}
+    <div class="modal-section">Part 2 — Message reactions</div>
+    ${p2Rows}
+  `;
+  document.getElementById("modalOverlay").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("open");
+}
+
+if (SCRIPT_URL) {
+  document.getElementById("configBanner").style.display = "none";
+  loadData();
+} else {
+  document.getElementById("main").innerHTML = `<div class="empty-state"><div class="big">○</div><p>Connect your Apps Script URL above to get started.</p></div>`;
+}
+</script>
+</body>
+</html>
